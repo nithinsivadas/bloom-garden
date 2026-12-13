@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Bloom garden</title>
-<meta name="claude:search" content="A calm, one-button toy for phones: press the big button and a new flower or mandala slowly blooms on a dark garden background. Tap the picture to plant smaller flowers around it, go back to an earlier flower, and switch between flower, mandala or mixed styles. A Hangman mode offers a classic word-guessing game with an on-screen letter keyboard, hints and a drawn gallows figure; guessing the word rewards a new flower. A Ping pong mode is a table tennis match against the computer, moving a bat by sliding a finger; winning the best of five brings a bunch of flowers. Lotus math shows numbered lotus flowers from above on a dark, still lake with physically simulated ripples: lotuses rise and bloom, tap the one that answers the sum, the right one keeps spinning for the rest of the game, wrong ones sink, and some lotuses change between questions; and three of five right sets off fireworks followed by a blooming flower. Like a generative art kaleidoscope or digital flower garden.">
+<meta name="claude:search" content="A calm, one-button toy for phones: press the big button and a new flower or mandala slowly blooms on a dark garden background. Tap the picture to plant smaller flowers around it, go back to an earlier flower, and switch between flower, mandala or mixed styles. A Hangman mode offers a classic word-guessing game with an on-screen letter keyboard, hints and a drawn gallows figure; guessing the word rewards a new flower. A Ping pong mode is a table tennis match against the computer, moving a bat by sliding a finger; winning the best of five brings a bunch of flowers. Lotus math shows numbered lotus flowers from above on a dark, still lake with physically simulated ripples: lotuses rise and bloom, tap the one that answers the sum, the right one keeps spinning for the rest of the game, wrong ones sink, and some lotuses change between questions; and three of five right sets off fireworks followed by a blooming flower. A Share button saves or shares a picture of just the flowers. Like a generative art kaleidoscope or digital flower garden.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Nunito:wght@600;700&display=swap">
 <style>
@@ -26,6 +26,10 @@ footer{display:flex;flex-direction:column;align-items:center;gap:12px;padding:8p
 #hm{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding-block:6px}
 #hm[hidden]{display:none}
 #stage.over #cv{z-index:2}
+#snap{position:fixed;inset:0;z-index:10;background:rgba(5,15,12,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px 16px}
+#snap[hidden]{display:none}
+#snap img{max-width:100%;max-height:68vh;border-radius:18px;box-shadow:0 10px 40px #0008;-webkit-touch-callout:default}
+#snap p{margin:0;color:var(--soft);text-align:center;font-size:18px}
 body.game h1,body.game #modes{display:none}
 body.full header{display:none}
 body.pong{background:#000}
@@ -88,9 +92,11 @@ button:focus-visible{outline:3px solid #ffd166;outline-offset:3px}
 <div class="row">
 <button id="home" type="button" hidden>Back</button>
 <button id="back" type="button">Previous</button>
+<button id="share" type="button">Share</button>
 <button id="sound" type="button">Sound: off</button>
 </div>
 </footer>
+<div id="snap" hidden role="dialog" aria-modal="true" aria-label="Flower picture"><img id="snapimg" alt="Your flower picture"><p>Press and hold the picture to save or share it.</p><div class="row"><button id="snapshare" type="button" hidden>Share</button><button id="snapclose" type="button">Close</button></div></div>
 <script>
 {
 const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
@@ -266,6 +272,7 @@ function ui(){
  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===state.mode));
  $('back').hidden=hm||pg||lm2;$('back').disabled=state.idx<1;
  $('pp').hidden=!pg;
+ $('share').hidden=hm||pg||lm2;
  document.body.classList.toggle('game',hm||pg||lm2);document.body.classList.toggle('pong',pg);document.body.classList.toggle('lotus',lm2);document.body.classList.toggle('full',pg||lm2);
  $('lm').hidden=!lm2;$('lq').hidden=!lm2;
  $('home').hidden=!(hm||pg||lm2);$('sound').hidden=hm;
@@ -598,6 +605,26 @@ lm.addEventListener('pointerdown',e=>{
  for(const o of lot.L){if(o.st!=='float'||o.rb||o.next!=null||lstate(o).open<.7)continue;const d=Math.hypot(x-o.x,y-o.y);if(d<o.R*1.25&&d<bd){bd=d;best=o}}
  if(best)choose(best);else ldrop(x,y,120,5);
 });
+
+/* Share a snapshot of the flowers only: the flower canvas on the page's own background, without the title or buttons. */
+let snapFile=null;
+function snapshot(){
+ const o=document.createElement('canvas');o.width=cv.width;o.height=cv.height;const c=o.getContext('2d'),r=Math.max(o.width,o.height)*.75;
+ const g=c.createRadialGradient(o.width/2,o.height*.45,0,o.width/2,o.height*.45,r);g.addColorStop(0,'#1a3a32');g.addColorStop(1,'#0e1f1b');
+ c.fillStyle=g;c.fillRect(0,0,o.width,o.height);c.drawImage(cv,0,0);
+ const url=o.toDataURL('image/png'),bin=atob(url.split(',')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+ return{url,file:new File([u8],'bloom-flower.png',{type:'image/png'})};
+}
+const canShareFile=f=>{try{return!!(navigator.canShare&&navigator.canShare({files:[f]}))}catch(e){return false}};
+function showSnap(url){$('snapimg').src=url;$('snapshare').hidden=!canShareFile(snapFile);$('snap').hidden=false;$('snapclose').focus()}
+$('share').addEventListener('click',async()=>{
+ const {url,file}=snapshot();snapFile=file;
+ if(canShareFile(file)){try{await navigator.share({files:[file],title:'A flower for you'});return}catch(e){if(e.name==='AbortError')return}}
+ showSnap(url);
+});
+$('snapshare').addEventListener('click',()=>{navigator.share({files:[snapFile],title:'A flower for you'}).catch(()=>{})});
+$('snapclose').addEventListener('click',()=>{$('snap').hidden=true;$('share').focus()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('snap').hidden)$('snapclose').click()});
 
 function start(saved){
  try{const s=JSON.parse(localStorage.getItem('bloom')||'{}');if(s.mode)state.mode=s.mode;state.sound=!!s.sound;wins=+s.wins||0;if(s.style)state.style=s.style}catch(e){}
